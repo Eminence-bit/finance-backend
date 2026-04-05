@@ -39,6 +39,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("finance-backend")
 
+SCHEMA_PATHS = {"/openapi.json", "/docs", "/redoc"}
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.api_version,
@@ -52,14 +54,12 @@ async def log_requests_and_wrap_response(request: Request, call_next):
     logger.info("%s %s", request.method, request.url.path)
     response = await call_next(request)
 
+    if request.url.path in SCHEMA_PATHS:
+        return response
+
     content_type = response.headers.get("content-type", "")
-    if response.status_code < 400 and "application/json" in content_type:
-        body_bytes = b""
-        if hasattr(response, "body_iterator"):
-            async for chunk in response.body_iterator:
-                body_bytes += chunk
-        elif hasattr(response, "body") and response.body is not None:
-            body_bytes = response.body
+    if response.status_code < 400 and "application/json" in content_type and hasattr(response, "body"):
+        body_bytes = response.body
 
         if body_bytes:
             try:
